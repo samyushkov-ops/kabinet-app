@@ -37,6 +37,23 @@
   var f = document.getElementById('app');
   f.onload = function () { var m = document.getElementById('msg'); if (m) m.remove(); };
   f.src = APP + hash;
+
+  // Мост для кнопки «Поделиться номером»: приложение во фрейме просит номер, обёртка вызывает
+  // Telegram.WebApp.requestContact и возвращает подписанный ответ (подпись проверяет сервер).
+  // Принимаем сообщения только от фрейма Apps Script.
+  var canContact = !!(tg && tg.initData && tg.requestContact && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'));
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !e.data || !e.source) return;
+    var reply = function (d) { try { e.source.postMessage(d, e.origin); } catch (x) { /* фрейм закрыт */ } };
+    if (e.data.kompas === 'ping') reply({ kompas: 'pong', contact: canContact });
+    if (e.data.kompas === 'requestContact') {
+      if (!canContact) return reply({ kompas: 'contact', ok: false, reason: 'unsupported' });
+      tg.requestContact(function (sent, ev) {
+        var c = ev && ev.responseUnsafe && ev.responseUnsafe.contact;
+        reply({ kompas: 'contact', ok: !!sent, response: (ev && ev.response) || '', phone: (c && c.phone_number) || '' });
+      });
+    }
+  });
 </script>
 </body>
 </html>
